@@ -1,0 +1,53 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+repositories {
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Ledger 1.3.25 нужен только на компиляции: на сервере он уже стоит.
+	// Файл кладётся в libs/ вручную, в jar мода не попадает. Kotlin-библиотеки
+	// нужны потому, что класс Ledger реализует CoroutineScope и javac без них
+	// не загрузит сигнатуру Ledger.getApi().
+	compileOnly files("libs/ledger-1.3.25.jar")
+	compileOnly files("libs/kotlin-stdlib-2.5.0.jar")
+	compileOnly files("libs/kotlinx-coroutines-core-jvm-1.11.0.jar")
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	inputs.property "minecraft_dep", project.minecraft_dep
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version, "minecraft_dep": project.minecraft_dep
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName"}
+	}
+}

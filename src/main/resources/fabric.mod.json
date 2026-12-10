@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "ledgerbrush",
+	"version": "${version}",
+	"name": "Ledger Brush",
+	"description": "Кисточка проверяет историю блока: подержи ПКМ пару секунд, блок обведётся синими частицами, в чат придёт журнал Ledger со стрелками по страницам.",
+	"authors": [
+		"deaefer"
+	],
+	"license": "MIT",
+	"environment": "server",
+	"entrypoints": {
+		"main": [
+			"ledgerbrush.LedgerBrush"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"fabric-api": "*",
+		"minecraft": "${minecraft_dep}",
+		"java": ">=25",
+		"ledger": ">=1.3.25"
+	}
+}
