@@ -34,6 +34,7 @@ public final class BrushSessions {
 	private static final Map<UUID, Session> ACTIVE = new HashMap<>();
 	private static final Map<UUID, Integer> COOLDOWN = new HashMap<>();
 	private static final Map<UUID, Integer> LAST_PACKET = new HashMap<>();
+	private static final java.util.Set<UUID> RELEASE_NEEDED = new java.util.HashSet<>();
 
 	private BrushSessions() {
 	}
@@ -79,7 +80,14 @@ public final class BrushSessions {
 		session.pos = pos.immutable();
 		session.box = box;
 		session.ticks = 0;
-		LAST_PACKET.put(player.getUUID(), tick(player));
+	}
+
+	static boolean mustRelease(ServerPlayer player) {
+		return RELEASE_NEEDED.contains(player.getUUID());
+	}
+
+	static void clearRelease(ServerPlayer player) {
+		RELEASE_NEEDED.remove(player.getUUID());
 	}
 
 	public static boolean canStart(ServerPlayer player) {
@@ -91,6 +99,7 @@ public final class BrushSessions {
 	}
 
 	public static void start(ServerPlayer player, InteractionHand hand, BlockPos pos, BoundingBox box) {
+		RELEASE_NEEDED.remove(player.getUUID());
 		ServerLevel level = (ServerLevel) player.level();
 		ACTIVE.put(player.getUUID(), new Session(player.getUUID(), hand,
 				level.dimension().identifier(), pos.immutable(), box));
@@ -102,6 +111,7 @@ public final class BrushSessions {
 		ACTIVE.remove(playerId);
 		COOLDOWN.remove(playerId);
 		LAST_PACKET.remove(playerId);
+		RELEASE_NEEDED.remove(playerId);
 	}
 
 	public static void tick(MinecraftServer server) {
@@ -119,12 +129,9 @@ public final class BrushSessions {
 
 			Identifier world = player.level().dimension().identifier();
 			ItemStack stack = player.getItemInHand(session.hand);
-			Integer lastPacket = LAST_PACKET.get(session.playerId);
 			boolean stillThere = world.equals(session.world)
 					&& stack.is(Items.BRUSH)
-					&& player.isWithinBlockInteractionRange(session.pos, 1.0)
-					&& lastPacket != null
-					&& server.getTickCount() - lastPacket <= RELEASE_TICKS;
+					&& player.isWithinBlockInteractionRange(session.pos, 1.0);
 
 			if (!stillThere) {
 				iterator.remove();
@@ -154,6 +161,7 @@ public final class BrushSessions {
 		}
 
 		COOLDOWN.put(player.getUUID(), tick(player) + LedgerBrush.config().cooldown_ticks);
+		RELEASE_NEEDED.add(player.getUUID());
 		LedgerLog.request(player, new LedgerLog.Query(session.world, session.box, session.pos, System.currentTimeMillis()),
 				1, () -> damageBrush(player, session));
 	}

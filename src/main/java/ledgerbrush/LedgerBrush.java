@@ -58,7 +58,18 @@ public class LedgerBrush implements ModInitializer {
 			return InteractionResult.PASS;
 		}
 		ItemStack stack = serverPlayer.getItemInHand(hand);
-		if (!stack.is(Items.BRUSH) || serverPlayer.isSpectator()) {
+		InteractionHand brushHand = hand;
+		if (!stack.is(Items.BRUSH)) {
+			// Кисть могли положить и в другую руку: клик по блоку всё равно считается проверкой.
+			InteractionHand other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+			ItemStack otherStack = serverPlayer.getItemInHand(other);
+			if (!otherStack.is(Items.BRUSH)) {
+				return InteractionResult.PASS;
+			}
+			stack = otherStack;
+			brushHand = other;
+		}
+		if (serverPlayer.isSpectator()) {
 			return InteractionResult.PASS;
 		}
 		if (!allowed(serverPlayer.createCommandSourceStack())) {
@@ -72,25 +83,29 @@ public class LedgerBrush implements ModInitializer {
 			return InteractionResult.PASS;
 		}
 
-		// Клиент повторяет пакет каждые 4 тика, пока ПКМ зажата. Активную проверку
-		// надо съесть, иначе второй пакет откроет сундук или дверь под частицами.
+		// Клиент повторяет пакет каждые 4 тика, пока ПКМ зажата. Любой клик кистью
+		// по блоку — это проверка: ваниль не должна открыть сундук, дверь или калитку.
 		boolean holding = BrushSessions.stillHolding(serverPlayer);
 		BrushSessions.Session session = BrushSessions.active(serverPlayer);
 		if (session != null) {
-			if (BrushSessions.matches(session, level, pos)) {
-				return InteractionResult.SUCCESS;
+			if (!BrushSessions.matches(session, level, pos)) {
+				BrushSessions.retarget(serverPlayer, session, brushHand, pos, LedgerLog.boxFor(state, pos));
 			}
-			BrushSessions.retarget(serverPlayer, session, hand, pos, LedgerLog.boxFor(state, pos));
 			return InteractionResult.SUCCESS;
 		}
 
-
-		if (!BrushSessions.canStart(serverPlayer)) {
-			// Кулдаун: если кнопку всё ещё держат после проверки, ваниль не должна открывать блок.
-			return holding ? InteractionResult.SUCCESS : InteractionResult.PASS;
+		if (!holding) {
+			BrushSessions.clearRelease(serverPlayer);
+		} else if (BrushSessions.mustRelease(serverPlayer)) {
+			// Проверка только что закончилась, а кнопку ещё держат: новую не начинаем.
+			return InteractionResult.SUCCESS;
 		}
 
-		BrushSessions.start(serverPlayer, hand, pos, LedgerLog.boxFor(state, pos));
+		if (!BrushSessions.canStart(serverPlayer)) {
+			return InteractionResult.SUCCESS;
+		}
+
+		BrushSessions.start(serverPlayer, brushHand, pos, LedgerLog.boxFor(state, pos));
 		return InteractionResult.SUCCESS;
 	}
 
