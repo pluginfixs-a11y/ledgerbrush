@@ -28,9 +28,6 @@ public class ModConfig {
 	/** Тратить прочность кисточки за проверку, когда журнал действительно пришёл. */
 	public boolean use_durability = true;
 
-	/** Блоки с меню, дверью или кнопкой проверяются с Shift, обычный клик остаётся ванильным. */
-	public boolean sneak_for_usable_blocks = true;
-
 	/** Сколько минут держать результат для стрелок страниц. */
 	public int page_ttl_minutes = 10;
 
