@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permission;
@@ -60,7 +61,11 @@ public class LedgerBrush implements ModInitializer {
 		ItemStack stack = serverPlayer.getItemInHand(hand);
 		InteractionHand brushHand = hand;
 		if (!stack.is(Items.BRUSH)) {
-			// Кисть могли положить и в другую руку: клик по блоку всё равно считается проверкой.
+			// В нажатой руке другой предмет (блок, огниво, костная мука): пусть работает ваниль.
+			if (!stack.isEmpty()) {
+				return InteractionResult.PASS;
+			}
+			// Рука пустая, а кисть в другой: клик по блоку всё равно считается проверкой.
 			InteractionHand other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
 			ItemStack otherStack = serverPlayer.getItemInHand(other);
 			if (!otherStack.is(Items.BRUSH)) {
@@ -102,6 +107,9 @@ public class LedgerBrush implements ModInitializer {
 		}
 
 		if (!BrushSessions.canStart(serverPlayer)) {
+			if (!holding) {
+				serverPlayer.sendOverlayMessage(Component.literal("Подождите перед следующей проверкой"));
+			}
 			return InteractionResult.SUCCESS;
 		}
 
